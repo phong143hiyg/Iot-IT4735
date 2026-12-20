@@ -1,0 +1,20 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        install -d -o mosquitto -g mosquitto -m 0700 /run/esp32-mqtt
+        install -o mosquitto -g mosquitto -m 0600 /broker-config/passwd /broker-config/acl /run/esp32-mqtt/
+        exec /docker-entrypoint.sh /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
+    ports:
+      - "${MQTT_BIND_IP:-192.168.1.4}:1883:1883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./acl:/broker-config/acl:ro
+      - ./passwd:/broker-config/passwd:ro
+      - data:/mosquitto/data
+
+volumes:
+  data:

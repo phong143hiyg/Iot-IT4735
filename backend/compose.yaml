@@ -1,0 +1,104 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: smart_library
+      POSTGRES_USER: lib_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lib_admin", "-d", "smart_library"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+      - ../infra/mosquitto/.env
+    environment:
+      PGHOST: postgres
+      PGUSER: lib_admin
+      PGDATABASE: smart_library
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
+      REDIS_HOST: redis
+      MQTT_URL: mqtt://mosquitto:1883
+    ports:
+      - "${API_BIND_IP:-127.0.0.1}:${API_PORT:-3000}:3000"
+    networks:
+      - default
+      - mqtt
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  web:
+    build: ../frontend
+    restart: unless-stopped
+    ports:
+      - "${WEB_BIND_IP:-127.0.0.1}:${WEB_PORT:-5174}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web-lan:
+    profiles: [lan-https]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      LAN_HOST: ${LAN_HOST:-192.168.1.4}
+    ports:
+      - "${LAN_HOST:-192.168.1.4}:${LAN_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ../frontend/Caddyfile:/etc/caddy/Caddyfile:ro
+      - lan_tls:/data
+    depends_on:
+      - web
+
+  evidence:
+    profiles: [experiment]
+    image: esp32-library-api:latest
+    command: ["node", "/app/src/record-experiment.js"]
+    env_file:
+      - ../infra/mosquitto/.env
+    environment:
+      MQTT_URL: mqtt://mosquitto:1883
+      CAPTURE_SECONDS: ${CAPTURE_SECONDS:-604800}
+    networks:
+      - mqtt
+    volumes:
+      - ./tools/record-experiment.js:/app/src/record-experiment.js:ro
+      - ../docs/thuc-nghiem:/evidence
+
+networks:
+  mqtt:
+    external: true
+    name: esp32-project-mqtt_default
+
+volumes:
+  postgres_data:
+  redis_data:
+  lan_tls:

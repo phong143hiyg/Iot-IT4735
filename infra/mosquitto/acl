@@ -1,0 +1,18 @@
+user seat_node_01
+topic write lib/A2/T05/+/state
+topic write lib/A2/env
+topic write lib/A2/noise
+topic write lib/dev/esp32s3-t05/status
+topic read lib/A2/T05/+/cmd
+topic read lib/dev/esp32s3-t05/config
+
+user gate_node_01
+topic write lib/gate/G01/swipe
+topic write lib/dev/esp32s3-g01/status
+topic read lib/gate/G01/resp
+
+user library_server
+topic read lib/#
+topic write lib/A2/T05/+/cmd
+topic write lib/dev/esp32s3-t05/config
+topic write lib/gate/G01/resp

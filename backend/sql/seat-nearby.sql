@@ -1,0 +1,2 @@
+ALTER TABLE seats DROP CONSTRAINT seats_presence_check;
+ALTER TABLE seats ADD CHECK (presence IN ('PRESENT', 'PRESENT_LOW', 'ABSENT_ITEM', 'ABSENT', 'NEARBY'));

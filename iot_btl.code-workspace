@@ -1,0 +1,12 @@
+{
+	"folders": [
+		{
+			"path": "../../../iot_btl"
+		},
+		{
+			"name": "ESP32_Project",
+			"path": "."
+		}
+	],
+	"settings": {}
+}
