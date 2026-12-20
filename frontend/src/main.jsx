@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io } from 'socket.io-client';
 import { Archive, ArrowRight, Bell, ChartNoAxesCombined, Check, ChevronRight, LayoutGrid, LogOut,
@@ -12,13 +12,12 @@ import './styles.css';
 
 const blank = { seats: [], zones: [], presence: null, devices: [], settings: {} };
 const tokenKey = 'a2-library-session';
-const Simulator = lazy(() => import('./simulator'));
 const tabs = {
   map: ['Tổng quan', LayoutGrid], devices: ['Thiết bị và ra vào', Radio], reports: ['Thống kê', ChartNoAxesCombined],
   manage: ['Quản trị', Settings2], alerts: ['Thông báo', Bell], archive: ['Lưu trữ', Archive]
 };
 
-function Login({ onSession, simulation }) {
+function Login({ onSession }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(event) {
@@ -32,7 +31,6 @@ function Login({ onSession, simulation }) {
   }
   return <main className="login-layout">
     <div className="login-panel"><Brand /><div className="login-content">
-      {simulation && <a className="simulation-label" href="/simulator">Sa bàn ảo A2 <ArrowRight size={15} /></a>}
       <h1>Đăng nhập</h1><p>Dành cho thủ thư và quản trị viên.</p>
       <form onSubmit={submit} className="login-form">
         <label>Mã tài khoản<input name="student_code" placeholder="Ví dụ ADMIN" autoComplete="username" maxLength={20} required /></label>
@@ -88,7 +86,7 @@ function Notifications({ token, alerts, load, toast }) {
       </section></div></>;
 }
 
-function App({ simulation }) {
+function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem(tokenKey));
   const [user, setUser] = useState(null);
   const [snapshot, setSnapshot] = useState(blank);
@@ -189,7 +187,7 @@ function App({ simulation }) {
     return () => { clearTimeout(timer); clearInterval(poll); socket.disconnect(); };
   }, [token, user, refresh, loadAlerts]);
 
-  if (!token) return <Login onSession={onSession} simulation={simulation} />;
+  if (!token) return <Login onSession={onSession} />;
   if (!user) return <main className="bootstrap"><Brand />{loadError ? <><p className="error" role="alert">{loadError}</p>
     <button className="button secondary" onClick={() => location.reload()}>Thử lại</button><button className="link-button" onClick={signOut}>Đăng xuất</button></> : <p>Đang tải tài khoản…</p>}</main>;
 
@@ -197,15 +195,13 @@ function App({ simulation }) {
   return <div className="shell">
     <aside className="sidebar"><Brand /><nav aria-label="Điều hướng chính">{Object.entries(tabs).map(([key, [label, Icon]]) =>
       <a href={`#${key}`} key={key} className={active === key ? 'selected' : ''} aria-current={active === key ? 'page' : undefined}>
-        <Icon size={18} aria-hidden="true" /><span>{label}</span>{key === 'alerts' && unread > 0 && <small>{unread}</small>}</a>)}
-      {simulation && <a href="/simulator"><Radio size={18} aria-hidden="true" /><span>Sa bàn ảo</span></a>}</nav>
+        <Icon size={18} aria-hidden="true" /><span>{label}</span>{key === 'alerts' && unread > 0 && <small>{unread}</small>}</a>)}</nav>
       <div className="identity"><span className="avatar">{user.full_name.split(/\s+/).at(-1).slice(0, 2).toUpperCase()}</span>
         <div><strong>{user.full_name}</strong><small>{roles[user.role]}</small></div>
         <button className="icon-button" onClick={signOut} title="Đăng xuất" aria-label="Đăng xuất"><LogOut size={18} /></button></div>
     </aside>
     <div className="main-column"><header className="topbar"><div className="breadcrumb"><span>Thư viện A2</span><ChevronRight size={15} /><strong>{tabs[active][0]}</strong></div>
-      <div className="topbar-state">{simulation && <span className="simulation-label">Mô phỏng</span>}
-        <span className={`connection ${online ? 'live' : ''}`}><i />{online ? 'Trực tuyến' : 'Đang kết nối'}</span></div></header>
+      <span className={`connection ${online ? 'live' : ''}`}><i />{online ? 'Trực tuyến' : 'Đang kết nối'}</span></header>
       <main className="content">{loadError && <p className="error" role="alert">{loadError} <button className="link-button" onClick={refresh}>Thử lại</button></p>}
         {active === 'map' && <StudyMap token={token} snapshot={snapshot} refresh={refresh} toast={toast} />}
         {active === 'alerts' && <Notifications token={token} alerts={alerts} load={loadAlerts} toast={toast} />}
@@ -220,23 +216,7 @@ function App({ simulation }) {
   </div>;
 }
 
-function Launcher() {
-  const [simulation, setSimulation] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch('/environment.json', { cache: 'no-store', signal: controller.signal }).then((response) => {
-      if (response.headers.get('content-type')?.includes('application/json')) return response.json();
-      return null;
-    }).then((info) => { if (!controller.signal.aborted) setSimulation(info?.simulation === true); }).catch(() => {});
-    return () => controller.abort();
-  }, []);
-  if (location.pathname.replace(/\/$/, '') === '/simulator') {
-    return <Suspense fallback={<main className="bootstrap">Đang tải sa bàn ảo…</main>}><Simulator /></Suspense>;
-  }
-  return <App simulation={simulation} />;
-}
-
-createRoot(document.getElementById('root')).render(<Launcher />);
+createRoot(document.getElementById('root')).render(<App />);
 
 if (import.meta.env.PROD && window.isSecureContext && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

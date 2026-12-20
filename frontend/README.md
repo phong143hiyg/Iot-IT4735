@@ -1,6 +1,6 @@
 # Web Thư viện A2
 
-Mở [web quản trị trên laptop](http://127.0.0.1:5174) bằng tài khoản thủ thư hoặc quản trị viên. Tài khoản seed `ADMIN` dùng mật khẩu trong `backend/.env`. Để thử với thiết bị ảo, xem [hướng dẫn mô phỏng A2](../docs/Mo-phong-A2.md).
+Mở [web quản trị trên laptop](http://127.0.0.1:5174) bằng tài khoản thủ thư hoặc quản trị viên. Tài khoản seed `ADMIN` dùng mật khẩu trong `backend/.env`.
 
 Web hiển thị số người có mặt, sơ đồ ghế, môi trường, nhật ký RFID và tình trạng thiết bị. Trong **Quản trị**, có thể gán thẻ và cấu hình cảnh báo. Mục **Lưu trữ** dùng để tra các lượt đặt chỗ trước khi nâng cấp.
 
@@ -33,4 +33,4 @@ Tạo bot qua BotFather rồi điền `TELEGRAM_BOT_TOKEN` và `TELEGRAM_BOT_USE
 docker compose --env-file backend/.env -p esp32-library -f backend/compose.yaml up -d --force-recreate api
 ```
 
-Trong web, mở **Thông báo → Liên kết Telegram → Mở Telegram** và bấm **Start** trong cuộc trò chuyện riêng với bot. Liên kết dùng một lần và hết hạn sau 10 phút. Các cảnh báo môi trường xuất hiện trên web khi Telegram ở chế độ chờ. Tính năng gửi Telegram đã được kiểm thử với API mô phỏng. [Telegram deep linking](https://core.telegram.org/bots/features#deep-linking)
+Trong web, mở **Thông báo → Liên kết Telegram → Mở Telegram** và bấm **Start** trong cuộc trò chuyện riêng với bot. Liên kết dùng một lần và hết hạn sau 10 phút. Các cảnh báo môi trường xuất hiện trên web khi Telegram ở chế độ chờ. Tính năng gửi Telegram đã được kiểm thử với API Telegram giả lập. [Telegram deep linking](https://core.telegram.org/bots/features#deep-linking)

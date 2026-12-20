@@ -15,7 +15,7 @@
 | TC07 · Quẹt OUT | Đạt ở môi trường thử. `OUT` kết thúc phiên, ghế về `FREE`, gửi LED xanh và phản hồi MQTT khoảng 42 ms. Gate thật đã được kiểm tra với hai UID đã gán. | Quẹt `OUT` khi đang có phiên ngồi thật và đo thời gian tới khi LED tại ghế đổi màu. |
 | TC08 · Mất mạng | Nhật ký thật ghi Gate chuyển `offline` rồi `online`. | Tạo gián đoạn 10 phút có kiểm soát cho ESP32-S3 #1, quan sát LED cục bộ và đối chiếu bản tin gửi bù. |
 | TC09 · Cảnh báo ồn | Máy chủ thật tạo cảnh báo sau 180,1 giây kể từ bản tin bắt đầu chuỗi vượt ngưỡng. Môi trường thử cũng xác nhận cảnh báo khi `lux` trống. | Đối chiếu bằng máy đo tham chiếu và ghi lại thời điểm bắt đầu phát âm. |
-| TC10 · Chính xác và độ trễ | Đường MQTT → backend → Socket.IO truyền đúng cả 100 bản tin mô phỏng. Trung vị 4,98 ms, P95 15,08 ms. | Thu đủ 100 mẫu thao tác thật để đánh giá cảm biến, bộ lọc 10 giây và độ trễ hiển thị toàn luồng. |
+| TC10 · Chính xác và độ trễ | Đường MQTT → backend → Socket.IO truyền đúng cả 100 bản tin kiểm thử phần mềm. Trung vị 4,98 ms, P95 15,08 ms. | Thu đủ 100 mẫu thao tác thật để đánh giá cảm biến, bộ lọc 10 giây và độ trễ hiển thị toàn luồng. |
 
 ## Nhật ký và mốc đo
 
@@ -34,7 +34,7 @@
 
 Phát 100 bản tin MQTT đã gắn trạng thái, luân phiên hai ghế, rồi đối chiếu trạng thái trên Socket.IO theo ghế và dấu thời gian. Nhận đúng 100/100, độ trễ nhỏ nhất 3,07 ms, trung vị 4,98 ms, P95 15,08 ms và lớn nhất 15,89 ms. Phép đo bắt đầu từ lúc phát MQTT, sau bước nhận diện và ổn định cảm biến trong luồng thực.
 
-- [Dữ liệu 100 bản tin mô phỏng](thuc-nghiem/tc10-phan-mem.csv)
+- [Dữ liệu 100 bản tin kiểm thử phần mềm](thuc-nghiem/tc10-phan-mem.csv)
 - [Biểu đồ phân bố độ trễ](thuc-nghiem/tc10-phan-mem.png)
 
 ## Đo thêm trên sa bàn

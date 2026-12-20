@@ -13,7 +13,7 @@ docker compose --env-file backend/.env -p esp32-library -f backend/compose.yaml 
 curl -fsS http://127.0.0.1:3000/api/health
 ```
 
-Lệnh seed tạo `SV001`, `SV002` và `ADMIN` khi chưa có tài khoản. Sinh viên dùng thẻ đã được gán tại cổng. Thủ thư và quản trị viên đăng nhập web. Để thử trước bằng linh kiện ảo, xem [hướng dẫn mô phỏng](../docs/Mo-phong-A2.md).
+Lệnh seed tạo `SV001`, `SV002` và `ADMIN` khi chưa có tài khoản. Sinh viên dùng thẻ đã được gán tại cổng. Thủ thư và quản trị viên đăng nhập web.
 
 ## API
 
