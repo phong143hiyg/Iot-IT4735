@@ -29,10 +29,9 @@ Các đường dẫn có tiền tố `/api`. Sau khi đăng nhập bằng tài k
 | `PUT /users/:studentCode/card` | Gán UID bằng `{card_uid}` hoặc gửi `null` để gỡ thẻ |
 | `GET /reports`, `GET /reports/csv` | Tỷ lệ sử dụng ghế, tiếng ồn, lượt vào và ra trong 24 giờ qua |
 | `GET /settings`, `PUT /settings` | Ngưỡng cảnh báo độ ồn và ánh sáng |
-| `GET /archive/reservations` | Hồ sơ đặt chỗ cũ, phân trang bằng tham số `before` |
 
 Để gán thẻ, quẹt tại G01 để lấy UID trong nhật ký, rồi mở **Quản trị** trên web. Mỗi người được tính theo chiều của lượt quẹt hợp lệ mới nhất, kể cả khi cổng gửi lại nhật ký sau mất mạng. Tỷ lệ lấp đầy dựa trên thời gian giám sát của các ghế đang hoạt động. Ghế bảo trì hoặc mất tín hiệu được loại khỏi số ghế trống. Mặc định ghế chuyển sang mất tín hiệu sau 45 giây thiếu bản tin cảm biến hoặc ngay khi nhận được thông báo board ngoại tuyến.
 
 Socket.IO nhận token qua `auth.token` và hỗ trợ `seat:updated`, `zones:updated`, `settings:updated`, `device:updated`, `gate:swipe`.
 
-Lần đầu nâng cấp, lượt đặt đang chờ được đánh dấu lưu trữ và phiên sử dụng cũ còn mở kết thúc tại thời điểm chuyển đổi. Các bảng đặt chỗ, phiên, vi phạm và thông báo cũ được giữ trong PostgreSQL. Các nguồn dữ liệu để giám sát tiếp tục hoạt động qua MQTT.
+Khi nâng cấp từ bản đặt chỗ cũ, PostgreSQL giữ lịch sử và kết thúc các phiên còn mở tại thời điểm chuyển đổi. Bản cài mới khởi tạo các bảng phục vụ quản lý thư viện.

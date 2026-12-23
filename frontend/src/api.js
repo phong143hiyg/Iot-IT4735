@@ -1,8 +1,8 @@
-export async function api(path, token, { method = 'GET', body, raw = false } = {}) {
+export async function api(path, token, { method = 'GET', body, raw = false, signal } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  const response = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
     const error = new Error(payload?.error ?? `Yêu cầu thất bại (${response.status})`);
@@ -24,7 +24,7 @@ export const clock = (value) => value ? new Intl.DateTimeFormat('vi-VN', {
 export const seatStates = {
   FREE: { label: 'Trống', key: 'free' }, OCCUPIED: { label: 'Có người', key: 'occupied' },
   NEARBY: { label: 'Có người ở gần, chưa ngồi', key: 'nearby' },
-  ITEMS: { label: 'Còn đồ', key: 'items' }, DISABLED: { label: 'Bảo trì', key: 'disabled' },
+  DISABLED: { label: 'Bảo trì', key: 'disabled' },
   OFFLINE: { label: 'Mất tín hiệu', key: 'offline' }
 };
 

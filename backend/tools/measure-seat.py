@@ -66,12 +66,13 @@ def run(args):
             received = datetime.fromisoformat(observed['received_at']) if observed else None
             elapsed = round((received - started).total_seconds(), 3) if received else None
             previous = before['body'].get('state') if before else None
-            excess = (round(max(0, elapsed - 10), 3)
+            excess = (round(max(0, elapsed - args.stable_seconds), 3)
                       if correct and previous is not None and previous != expected else None)
             event = {
                 'trial': index + 1, 'operator_time': started.isoformat(), 'expected': expected, 'previous': previous,
                 'observed': observed['body'].get('state') if observed else None,
-                'correct': correct, 'elapsed_to_mqtt_s': elapsed, 'mqtt_after_10s_s': excess
+                'correct': correct, 'elapsed_to_mqtt_s': elapsed, 'stable_s': args.stable_seconds,
+                'mqtt_after_stable_s': excess
             }
             count += int(correct)
             completed += 1
@@ -85,7 +86,7 @@ def run(args):
 
     print(f'{count}/{completed} mẫu đúng. Mốc thời gian do người thao tác bấm Enter.')
     if deviations:
-        print(f'Trung vị tới MQTT sau trừ 10 giây: {median(deviations):.3f} s trên {len(deviations)} chuyển trạng thái.')
+        print(f'Trung vị tới MQTT sau trừ {args.stable_seconds} giây là {median(deviations):.3f} s trên {len(deviations)} chuyển trạng thái.')
     print(output)
 
 
@@ -94,8 +95,9 @@ if __name__ == '__main__':
     parser.add_argument('--seat', choices=['S01', 'S02'], default='S01')
     parser.add_argument('--samples', type=int, default=100)
     parser.add_argument('--timeout', type=float, default=35)
+    parser.add_argument('--stable-seconds', type=int, default=5, help='Thời gian ổn định của firmware, mặc định 5 giây')
     parser.add_argument('--capture', type=Path, help='Path to the running MQTT capture')
     parsed = parser.parse_args()
-    if parsed.samples < 1 or parsed.timeout <= 0:
-        parser.error('samples and timeout must be positive')
+    if parsed.samples < 1 or parsed.timeout <= 0 or parsed.stable_seconds <= 0:
+        parser.error('samples, timeout and stable-seconds must be positive')
     run(parsed)

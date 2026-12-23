@@ -1,7 +1,7 @@
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { authenticate, login, userColumns } from './auth.js';
-import { listAlerts, markAlertsRead, telegramLink, telegramStatus, unlinkTelegram } from './alerts.js';
+import { listAlerts, markAlertsRead } from './alerts.js';
 import { pool, transaction } from './db.js';
 import { getPresence, getSeats, HttpError, setAvailability } from './engine.js';
 import { demo, policy, reloadPolicy, validSetting } from './policy.js';
@@ -45,14 +45,13 @@ export function api(io, transport, isWorkerReady) {
     await markAlertsRead(req.user.user_id);
     res.sendStatus(204);
   });
-  router.get('/telegram', async (req, res) => res.json(await telegramStatus(req.user.user_id)));
-  router.post('/telegram/link', async (req, res) => res.json(await telegramLink(req.user.user_id)));
-  router.delete('/telegram/link', async (req, res) => {
-    await unlinkTelegram(req.user.user_id);
-    res.sendStatus(204);
-  });
 
   router.get('/seats', async (req, res) => res.json(await getSeats()));
+  router.get('/seats/:seatId/logs', (req, res) => {
+    const { seatId } = req.params;
+    if (seatId.length > 24 || !seatPattern.test(seatId)) throw new HttpError(400, 'Mã ghế không hợp lệ');
+    res.json(transport.seatLogs.recent(seatId));
+  });
   router.get('/zones', async (req, res) => res.json(await getZones()));
   router.get('/presence', async (req, res) => res.json(await getPresence()));
   router.put('/seats/:seatId/availability', async (req, res) => {
@@ -87,18 +86,6 @@ export function api(io, transport, isWorkerReady) {
     res.json(user);
   });
 
-  router.get('/archive/reservations', async (req, res) => {
-    const { before = null } = req.query;
-    if (before !== null && (typeof before !== 'string' || !/^[1-9]\d{0,17}$/.test(before))) {
-      throw new HttpError(400, 'Trang lưu trữ không hợp lệ');
-    }
-    const { rows } = await pool.query(`SELECT r.res_id, u.student_code, r.seat_id, r.start_at, r.status,
-      s.checkin_at, s.checkout_at, s.end_reason FROM reservations r JOIN users u USING (user_id)
-      LEFT JOIN seat_sessions s USING (res_id) WHERE ($1::bigint IS NULL OR r.res_id < $1)
-      ORDER BY r.res_id DESC LIMIT 51`, [before]);
-    const items = rows.slice(0, 50);
-    res.json({ items, next: rows.length > 50 ? items.at(-1).res_id : null });
-  });
   router.get('/settings', (req, res) => res.json({ ...policy, demo_fast_mode: demo }));
   router.put('/settings', async (req, res) => {
     const updates = Object.entries(req.body ?? {});

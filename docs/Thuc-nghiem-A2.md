@@ -7,15 +7,15 @@
 | Ca | Kết quả đã quan sát | Phần còn cần đo trên sa bàn |
 | --- | --- | --- |
 | TC01 · Ngồi yên | Chưa đo trên ghế thật. | Ngồi yên 30 phút, theo dõi `OCCUPIED` và số lần báo `AWAY` nhầm. |
-| TC02 · Để balo giữ chỗ | Đạt ở môi trường thử với `ABSENT_ITEM`, `AWAY`, tự trả ghế và cờ còn đồ. | Đặt balo trên ghế thật, đo lại mốc 5 phút và hạn giải phóng theo cấu hình chuẩn. |
+| TC02 · Để balo trên ghế | Bản thử cũ từng báo `ABSENT_ITEM` khi phát hiện lực mà radar không thấy người. | Với bản hiện tại, đặt balo trên ghế, ra khỏi vùng radar và kiểm tra ghế báo **Trống** sau 5 giây ổn định. |
 | TC03 · Người ở ghế bên | Mốc trống chưa đạt. Sau khi người thao tác báo đã dọn hai ghế, cả hai ghế vẫn có bản tin `PRESENT` với mục tiêu gần khoảng 30 cm. | Hiệu chỉnh FSR và vị trí radar, sau đó giữ ghế đích trống và thử người ngồi cách khoảng 1 m. |
-| TC04 · Không đến | Đạt ở môi trường demo. Backend chuyển `NO_SHOW`, trả ghế và ghi vi phạm. | Đo lại hạn 15 phút trên cấu hình chuẩn. Telegram vẫn tắt theo lựa chọn của nhóm. |
+| TC04 · Không đến | Đạt ở môi trường demo. Backend chuyển `NO_SHOW`, trả ghế và ghi vi phạm. | Đo lại hạn 15 phút trên cấu hình chuẩn. |
 | TC05 · Check-in từ xa | Backend từ chối QR sai chữ ký. QR hợp lệ với bản tin `ABSENT` vẫn chờ cảm biến và chỉ xác nhận khi nhận `PRESENT` mới trong cửa sổ kiểm tra. | Thử QR hợp lệ từ xa đủ 60 giây sau khi xác nhận cảm biến báo trống đúng. |
 | TC06 · Hai người đặt trùng | **Đạt trên hệ thống thật.** `SV001` nhận HTTP `201` sau 7,7 ms, `SV002` nhận `409` sau 9,0 ms khi cùng đặt `A2-T05-S02`. Lượt đặt thử đã được hủy và API trả `200`. | Hai thời gian là thời gian phản hồi HTTP quan sát tại máy chạy phép thử. |
-| TC07 · Quẹt OUT | Đạt ở môi trường thử. `OUT` kết thúc phiên, ghế về `FREE`, gửi LED xanh và phản hồi MQTT khoảng 42 ms. Gate thật đã được kiểm tra với hai UID đã gán. | Quẹt `OUT` khi đang có phiên ngồi thật và đo thời gian tới khi LED tại ghế đổi màu. |
-| TC08 · Mất mạng | Nhật ký thật ghi Gate chuyển `offline` rồi `online`. | Tạo gián đoạn 10 phút có kiểm soát cho ESP32-S3 #1, quan sát LED cục bộ và đối chiếu bản tin gửi bù. |
+| TC07 · Quẹt OUT | Đạt ở môi trường thử trước đây. `OUT` kết thúc phiên, ghế về `FREE`, gửi LED xanh và phản hồi MQTT khoảng 42 ms. Gate thật đã được kiểm tra với hai UID đã gán. | Quẹt `OUT` tại cổng thật và đối chiếu nhật ký ra vào trên dashboard. |
+| TC08 · Mất mạng | Nhật ký thật ghi Gate chuyển `offline` rồi `online`. | Tạo gián đoạn 10 phút có kiểm soát cho ESP32-S3 #1, quan sát trạng thái ghế trên dashboard và đối chiếu bản tin gửi bù. |
 | TC09 · Cảnh báo ồn | Máy chủ thật tạo cảnh báo sau 180,1 giây kể từ bản tin bắt đầu chuỗi vượt ngưỡng. Môi trường thử cũng xác nhận cảnh báo khi `lux` trống. | Đối chiếu bằng máy đo tham chiếu và ghi lại thời điểm bắt đầu phát âm. |
-| TC10 · Chính xác và độ trễ | Đường MQTT → backend → Socket.IO truyền đúng cả 100 bản tin kiểm thử phần mềm. Trung vị 4,98 ms, P95 15,08 ms. | Thu đủ 100 mẫu thao tác thật để đánh giá cảm biến, bộ lọc 10 giây và độ trễ hiển thị toàn luồng. |
+| TC10 · Chính xác và độ trễ | Đường MQTT → backend → Socket.IO truyền đúng cả 100 bản tin kiểm thử phần mềm. Trung vị 4,98 ms, P95 15,08 ms. | Thu đủ 100 mẫu thao tác thật để đánh giá cảm biến, bộ lọc 5 giây và độ trễ hiển thị toàn luồng. |
 
 ## Nhật ký và mốc đo
 
@@ -45,8 +45,7 @@ Lệnh `adc-pulls` trong Serial Monitor ở 115200 baud kiểm tra điện trở
 
 ```sh
 docker compose -p esp32-library -f backend/compose.yaml --profile experiment up -d --no-deps evidence
-python3 backend/tools/test-booking-race.py --output docs/thuc-nghiem/ca-kiem-thu.jsonl
 python3 backend/tools/measure-seat.py --seat S01 --samples 100
 ```
 
-`measure-seat.py` dùng thời điểm người thao tác bấm Enter và thời điểm nhận MQTT. Chỉ số sau trừ khoảng ổn định 10 giây là độ trễ tới MQTT, cần đối chiếu riêng với thời điểm trình duyệt và LED cập nhật để nghiệm thu toàn luồng.
+`measure-seat.py` dùng thời điểm người thao tác bấm Enter và thời điểm nhận MQTT. Công cụ mặc định trừ 5 giây ổn định khi tính độ trễ tới MQTT. Khi đo bằng một bản firmware dùng thời gian khác, đặt `--stable-seconds` tương ứng. Đối chiếu thời điểm cập nhật trên trình duyệt để nghiệm thu toàn luồng.

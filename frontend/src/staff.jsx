@@ -151,28 +151,3 @@ export function Administration({ token, settings, refresh, toast }) {
     <CardRegistry token={token} toast={toast} />
   </>;
 }
-
-const archiveLabels = {
-  ARCHIVED: 'Đã lưu khi chuyển chế độ', CANCELLED: 'Đã hủy', CHECKED_IN: 'Đã check-in', NO_SHOW: 'Quá hạn', PENDING: 'Chờ check-in'
-};
-
-export function BookingArchive({ token }) {
-  const [pages, setPages] = useState([null]);
-  const cursor = pages.at(-1);
-  const path = cursor ? `/archive/reservations?before=${encodeURIComponent(cursor)}` : '/archive/reservations';
-  const { data, error } = useRemote(path, token);
-  return <><header className="page-head"><div><h1>Lưu trữ đặt chỗ</h1><p>Hồ sơ trước khi chuyển sang chế độ giám sát</p></div></header>
-    <section className="card data-card">
-      {error && <p className="error" role="alert">{error}</p>}
-      {data && (data.items.length ? <div className="table-scroll"><table><thead><tr>
-        <th>Tài khoản</th><th>Ghế</th><th>Giờ đặt đến</th><th>Trạng thái</th><th>Check-in</th><th>Kết thúc</th>
-      </tr></thead><tbody>{data.items.map((row) => <tr key={row.res_id}>
-        <td>{row.student_code}</td><td>{row.seat_id}</td><td>{dateTime(row.start_at)}</td><td>{archiveLabels[row.status] ?? row.status}</td>
-        <td>{dateTime(row.checkin_at)}</td><td>{dateTime(row.checkout_at)}</td>
-      </tr>)}</tbody></table></div> : <Empty title="Chưa có hồ sơ đặt chỗ cũ" />)}
-      {data && (pages.length > 1 || data.next) && <div className="button-row archive-pages">
-        <button className="button secondary compact" disabled={pages.length < 2} onClick={() => setPages(pages.slice(0, -1))}>Trang trước</button>
-        <button className="button secondary compact" disabled={!data.next} onClick={() => setPages([...pages, data.next])}>Trang sau</button>
-      </div>}
-    </section></>;
-}

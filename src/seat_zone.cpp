@@ -2,7 +2,6 @@
 #include "mqtt_link.h"
 #include "zone_sensors.h"
 
-#include <Adafruit_NeoPixel.h>
 #include <ArduinoJson.h>
 #include <WiFi.h>
 #include <algorithm>
@@ -12,19 +11,15 @@
 namespace {
 #define TABLE_TOPIC "lib/" LIB_ZONE "/" LIB_TABLE "/"
 constexpr char CONFIG_TOPIC[] = "lib/dev/" LIB_SEAT_DEVICE "/config";
-constexpr char S01_CMD[] = TABLE_TOPIC "S01/cmd";
-constexpr char S02_CMD[] = TABLE_TOPIC "S02/cmd";
-constexpr const char *SUBSCRIPTIONS[] = {S01_CMD, S02_CMD, CONFIG_TOPIC};
+constexpr const char *SUBSCRIPTIONS[] = {CONFIG_TOPIC};
 constexpr MqttLink::Node NODE = {LIB_SEAT_DEVICE, config::SEAT_MQTT_USER, config::SEAT_MQTT_PASS,
-                                 "lib/dev/" LIB_SEAT_DEVICE "/status", SUBSCRIPTIONS, 3};
+                                 "lib/dev/" LIB_SEAT_DEVICE "/status", SUBSCRIPTIONS, 1};
 constexpr uint32_t SAMPLE_INTERVAL_MS = 200;
-constexpr uint32_t STABLE_MS = 10000;
-constexpr uint32_t BLINK_MS = 500;
+constexpr uint32_t STABLE_MS = 5000;
 constexpr uint32_t RADAR_TIMEOUT_MS = 750;
 constexpr uint32_t DIAGNOSTIC_INTERVAL_MS = 1000;
 
-enum class Presence { Unknown, Absent, AbsentItem, Present };
-enum class Led { Local, Green, Yellow, Red, OrangeBlink, Purple, Off };
+enum class Presence { Unknown, Absent, Present };
 
 struct RadarReading {
   bool radar = false;
@@ -36,16 +31,12 @@ struct RadarReading {
 };
 
 struct Seat {
-  Seat(const char *stateTopic, const char *cmdTopic, uint8_t fsrPin, uint16_t threshold,
-       uint8_t ledPin, HardwareSerial &port, int rx, int tx)
-      : stateTopic(stateTopic), cmdTopic(cmdTopic), fsrPin(fsrPin), threshold(threshold),
-        strip(8, ledPin, NEO_GRB + NEO_KHZ800), port(port), rx(rx), tx(tx) {}
+  Seat(const char *stateTopic, uint8_t fsrPin, uint16_t threshold, HardwareSerial &port, int rx, int tx)
+      : stateTopic(stateTopic), fsrPin(fsrPin), threshold(threshold), port(port), rx(rx), tx(tx) {}
 
   const char *stateTopic;
-  const char *cmdTopic;
   uint8_t fsrPin;
   uint16_t threshold;
-  Adafruit_NeoPixel strip;
   HardwareSerial &port;
   int rx;
   int tx;
@@ -64,13 +55,11 @@ struct Seat {
   uint32_t candidateSince = 0;
   bool changed = false;
   uint32_t lastReport = 0;
-  Led requestedLed = Led::Local;
-  uint32_t displayedColor = UINT32_MAX;
 };
 
 Seat seats[] = {
-    {TABLE_TOPIC "S01/state", S01_CMD, 4, config::FSR_THRESHOLD_S01, 6, Serial2, 17, 18},
-    {TABLE_TOPIC "S02/state", S02_CMD, 5, config::FSR_THRESHOLD_S02, 7, Serial1, 15, 16},
+    {TABLE_TOPIC "S01/state", 4, config::FSR_THRESHOLD_S01, Serial2, 17, 18},
+    {TABLE_TOPIC "S02/state", 5, config::FSR_THRESHOLD_S02, Serial1, 15, 16},
 };
 MqttLink mqtt;
 uint32_t lastSample = 0;
@@ -82,7 +71,6 @@ bool serialDiagnostics = false;
 const char *stateName(Presence state) {
   switch (state) {
     case Presence::Present: return "PRESENT";
-    case Presence::AbsentItem: return "ABSENT_ITEM";
     default: return "ABSENT";
   }
 }
@@ -136,8 +124,7 @@ void sampleSeat(Seat &seat, uint32_t now) {
   else if (still) reading.distance = stillCm;
 
   seat.latestRadar = reading;
-  Presence observed = Presence::Absent;
-  if (hasPressure(seat)) observed = reading.radar ? Presence::Present : Presence::AbsentItem;
+  const Presence observed = reading.radar && hasPressure(seat) ? Presence::Present : Presence::Absent;
 
   if (observed != seat.candidate) {
     seat.candidate = observed;
@@ -187,61 +174,20 @@ void reportSeat(Seat &seat, uint32_t now) {
   }
 }
 
-bool readLed(const char *name, Led &led) {
-  if (!name) return false;
-  if (!strcmp(name, "GREEN")) led = Led::Green;
-  else if (!strcmp(name, "YELLOW")) led = Led::Yellow;
-  else if (!strcmp(name, "RED")) led = Led::Red;
-  else if (!strcmp(name, "ORANGE_BLINK")) led = Led::OrangeBlink;
-  else if (!strcmp(name, "PURPLE")) led = Led::Purple;
-  else if (!strcmp(name, "OFF")) led = Led::Off;
-  else if (!strcmp(name, "AUTO")) led = Led::Local;
-  else return false;
-  return true;
-}
-
-void updateLed(Seat &seat, uint32_t now) {
-  Led led = mqtt.online() ? seat.requestedLed : Led::Local;
-  if (led == Led::Local && seat.stable != Presence::Unknown) {
-    if (seat.stable == Presence::AbsentItem) led = Led::OrangeBlink;
-    else led = seat.stable == Presence::Present ? Led::Red : Led::Green;
-  }
-  uint32_t color = 0;
-  switch (led) {
-    case Led::Green: color = Adafruit_NeoPixel::Color(0, 255, 0); break;
-    case Led::Yellow: color = Adafruit_NeoPixel::Color(255, 180, 0); break;
-    case Led::Red: color = Adafruit_NeoPixel::Color(255, 0, 0); break;
-    case Led::Purple: color = Adafruit_NeoPixel::Color(140, 0, 255); break;
-    case Led::OrangeBlink:
-      if ((now / BLINK_MS) % 2 == 0) color = Adafruit_NeoPixel::Color(255, 55, 0);
-      break;
-    default: break;
-  }
-  if (color == seat.displayedColor) return;
-  seat.strip.fill(color);
-  seat.strip.show();
-  seat.displayedColor = color;
-}
-
-void handleCommand(const MqttLink::Command &command) {
+void applyConfig(const MqttLink::Command &command) {
+  if (strcmp(command.topic, CONFIG_TOPIC)) return;
   JsonDocument json;
   if (deserializeJson(json, command.payload)) return;
-  if (!strcmp(command.topic, CONFIG_TOPIC)) {
-    // Ví dụ: {"fsr_s01":800,"fsr_s02":800,"radar_max_cm":75,"heartbeat_s":1,"serial_diagnostics":true}
-    const int fsr1 = json["fsr_s01"] | -1;
-    const int fsr2 = json["fsr_s02"] | -1;
-    const int distance = json["radar_max_cm"] | -1;
-    const int seconds = json["heartbeat_s"] | -1;
-    if (fsr1 >= 0 && fsr1 <= 4095) seats[0].threshold = fsr1;
-    if (fsr2 >= 0 && fsr2 <= 4095) seats[1].threshold = fsr2;
-    if (distance >= 1 && distance <= 600) radarMaxCm = distance;
-    if (seconds >= 1 && seconds <= 3600) heartbeatMs = seconds * 1000UL;
-    if (json["serial_diagnostics"].is<bool>()) serialDiagnostics = json["serial_diagnostics"].as<bool>();
-    return;
-  }
-  for (Seat &seat : seats) {
-    if (!strcmp(command.topic, seat.cmdTopic)) readLed(json["led"].as<const char *>(), seat.requestedLed);
-  }
+  // Ví dụ: {"fsr_s01":800,"fsr_s02":800,"radar_max_cm":75,"heartbeat_s":1,"serial_diagnostics":true}
+  const int fsr1 = json["fsr_s01"] | -1;
+  const int fsr2 = json["fsr_s02"] | -1;
+  const int distance = json["radar_max_cm"] | -1;
+  const int seconds = json["heartbeat_s"] | -1;
+  if (fsr1 >= 0 && fsr1 <= 4095) seats[0].threshold = fsr1;
+  if (fsr2 >= 0 && fsr2 <= 4095) seats[1].threshold = fsr2;
+  if (distance >= 1 && distance <= 600) radarMaxCm = distance;
+  if (seconds >= 1 && seconds <= 3600) heartbeatMs = seconds * 1000UL;
+  if (json["serial_diagnostics"].is<bool>()) serialDiagnostics = json["serial_diagnostics"].as<bool>();
 }
 
 void logDiagnostics(uint32_t now) {
@@ -354,10 +300,6 @@ void setup() {
   for (Seat &seat : seats) {
     pinMode(seat.fsrPin, INPUT);
     analogSetPinAttenuation(seat.fsrPin, ADC_11db);
-    seat.strip.begin();
-    seat.strip.setBrightness(config::LED_BRIGHTNESS);
-    seat.strip.clear();
-    seat.strip.show();
     seat.port.setRxBufferSize(1024);
     seat.port.begin(256000, SERIAL_8N1, seat.rx, seat.tx);
     seat.radar.begin(seat.port, false);
@@ -379,7 +321,7 @@ void loop() {
   }
 
   MqttLink::Command command;
-  while (mqtt.read(command)) handleCommand(command);
+  while (mqtt.read(command)) applyConfig(command);
   if (now - lastSample >= SAMPLE_INTERVAL_MS) {
     lastSample = now;
     for (Seat &seat : seats) {
@@ -388,7 +330,6 @@ void loop() {
     }
   }
   logDiagnostics(now);
-  for (Seat &seat : seats) updateLed(seat, now);
   serviceZoneSensors(mqtt);
   delay(1);
 }

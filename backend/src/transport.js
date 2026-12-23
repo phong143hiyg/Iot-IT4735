@@ -2,10 +2,10 @@ import mqtt from 'mqtt';
 import { pool, transaction } from './db.js';
 import { getSeats, recordDeviceStatus, recordSeatSensor, recordSwipe } from './engine.js';
 import { envMaxGapMs, inSeconds, policy } from './policy.js';
+import { createSeatLogs } from './seat-logs.js';
 
 const subscriptions = ['lib/+/+/+/state', 'lib/+/env', 'lib/gate/+/swipe', 'lib/dev/+/status'];
-const colors = { FREE: 'GREEN', OCCUPIED: 'RED', ITEMS: 'ORANGE_BLINK', DISABLED: 'PURPLE', OFFLINE: 'OFF' };
-const states = new Set(['PRESENT', 'PRESENT_LOW', 'ABSENT', 'ABSENT_ITEM', 'NEARBY']);
+const states = new Set(['PRESENT', 'PRESENT_LOW', 'ABSENT', 'NEARBY']);
 export const validCardUid = (value) => typeof value === 'string' && /^(?:[0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$/.test(value);
 
 function deviceTime(ts) {
@@ -57,6 +57,7 @@ export function connectTransport(io) {
   });
   const pendingByTopic = new Map();
   const gateCounts = new Map();
+  const seatLogs = createSeatLogs();
   let flushing = null;
   let requested = false;
 
@@ -73,26 +74,15 @@ export function connectTransport(io) {
     }
   }
 
-  // Version checks keep a new database state pending if it changes while the broker acknowledges the previous LED.
-  function flushLeds() {
+  function syncGateCounts() {
     requested = true;
     if (!client.connected || flushing) return flushing;
     flushing = (async () => {
       while (client.connected && requested) {
         requested = false;
-        const { rows } = await pool.query(`SELECT seat_id, zone_id, table_code, seat_code, state, version
-          FROM seats WHERE led_pending ORDER BY seat_id LIMIT 100`);
-        for (const row of rows) {
-          if (!client.connected) return;
-          await client.publishAsync(`lib/${row.zone_id}/${row.table_code}/${row.seat_code}/cmd`,
-            JSON.stringify({ led: colors[row.state] }), { qos: 1, retain: true });
-          await pool.query('UPDATE seats SET led_pending = false WHERE seat_id = $1 AND version = $2',
-            [row.seat_id, row.version]);
-        }
-        if (rows.length === 100) requested = true;
         await publishGateCounts();
       }
-    })().catch((error) => console.error('[MQTT] Synchronisation failed:', error.message))
+    })().catch((error) => console.error('[MQTT] Could not synchronise gate counts:', error.message))
       .finally(() => { flushing = null; });
     return flushing;
   }
@@ -100,7 +90,7 @@ export function connectTransport(io) {
   async function seatChanged(ids) {
     if (!ids.length) return;
     for (const seat of await getSeats(ids)) io.to('library').emit('seat:updated', seat);
-    flushLeds();
+    syncGateCounts();
   }
 
   async function handleMessage(topic, payload, packet) {
@@ -111,11 +101,19 @@ export function connectTransport(io) {
     let match = /^lib\/([\w-]+)\/([\w-]+)\/([\w-]+)\/state$/.exec(topic);
     const at = deviceTime(data.ts);
     if (match) {
-      if (packet.retain || !at || !states.has(data.state)) return;
+      const presence = data.state === 'ABSENT_ITEM' ? 'ABSENT' : data.state;
+      if (packet.retain || !states.has(presence)) return;
       const distance = numberOrNull(data.dist_cm, 0, 65535);
+      seatLogs.append(match.slice(1).join('-'), {
+        state: presence, adc: numberOrNull(data.fsr_adc, 0, 4095), peak: numberOrNull(data.fsr_peak_adc, 0, 4095),
+        pressure: numberOrNull(data.fsr, 0, 1), distance,
+        moving: numberOrNull(data.move_cm, 0, 65535), moving_energy: numberOrNull(data.move_e, 0, 100),
+        stationary: numberOrNull(data.still_cm, 0, 65535), stationary_energy: numberOrNull(data.still_e, 0, 100)
+      });
+      if (!at) return;
       const rssi = numberOrNull(data.rssi, -127, -1);
       const seatId = await recordSeatSensor(match[1], match[2], match[3], {
-        presence: data.state, at, rssi: rssi === null ? null : Math.trunc(rssi),
+        presence, at, rssi: rssi === null ? null : Math.trunc(rssi),
         distance: distance === null ? null : Math.trunc(distance)
       });
       if (seatId) await seatChanged([seatId]);
@@ -156,8 +154,7 @@ export function connectTransport(io) {
     client.subscribe(subscriptions, { qos: 1 }, (error) => {
       if (error) console.error('[MQTT] Could not subscribe:', error.message);
     });
-    pool.query('UPDATE seats SET led_pending = true').then(flushLeds)
-      .catch((error) => console.error('[MQTT] Could not synchronise LED state:', error.message));
+    syncGateCounts();
   });
   client.on('error', (error) => console.error('[MQTT]', error.message));
   client.on('message', (topic, data, packet) => {
@@ -168,5 +165,5 @@ export function connectTransport(io) {
     pendingByTopic.set(key, task);
   });
 
-  return { client, seatChanged, flushLeds };
+  return { client, seatChanged, syncGateCounts, seatLogs };
 }

@@ -23,7 +23,6 @@ constexpr uint16_t NEARBY_DISTANCE_CM = 30;
 constexpr uint8_t RADAR_ENERGY_ON = 15;
 constexpr uint8_t RADAR_ENERGY_OFF = 10;
 constexpr uint32_t SENSOR_REPORT_INTERVAL_MS = 1000;
-constexpr uint8_t LED_BRIGHTNESS = 60;
 
 constexpr bool BUZZER_ACTIVE_LOW = true;
 // Hiệu chỉnh bằng máy đo tham chiếu. Mặc định dùng độ nhạy danh định của INMP441.

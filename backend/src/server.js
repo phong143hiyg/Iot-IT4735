@@ -3,7 +3,6 @@ import { Queue, Worker } from 'bullmq';
 import cors from 'cors';
 import express from 'express';
 import { Server } from 'socket.io';
-import { startTelegram } from './alerts.js';
 import { api, isStaff } from './api.js';
 import { assertSecrets, authenticate } from './auth.js';
 import { migrate, pool } from './db.js';
@@ -41,7 +40,6 @@ io.on('connection', (socket) => {
 });
 
 const transport = connectTransport(io);
-const telegram = startTelegram();
 const redis = { host: process.env.REDIS_HOST ?? '127.0.0.1', port: Number(process.env.REDIS_PORT ?? 6379) };
 const queueName = 'library-monitoring';
 const options = { connection: redis, prefix: process.env.QUEUE_PREFIX ?? 'smart-library' };
@@ -50,8 +48,7 @@ const worker = new Worker(queueName, async () => {
   const ids = await expireSeatSignals();
   if (ids.length) await transport.seatChanged(ids);
   if (await processNoise()) io.to('library').emit('zones:updated', await getZones());
-  telegram.pump();
-  transport.flushLeds();
+  await transport.syncGateCounts();
 }, options);
 worker.on('error', (error) => console.error('[Jobs]', error.message));
 worker.on('failed', (job, error) => console.error(`[Job ${job?.name}]`, error.message));
@@ -73,7 +70,6 @@ server.listen(Number(process.env.PORT ?? 3000), '0.0.0.0', () => console.log('[A
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, async () => {
-    telegram.stop();
     await io.close();
     await worker.close();
     await queue.close();

@@ -1,20 +1,20 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io } from 'socket.io-client';
-import { Archive, ArrowRight, Bell, ChartNoAxesCombined, Check, ChevronRight, LayoutGrid, LogOut,
-  Radio, Send, Settings2, X } from 'lucide-react';
+import { ArrowRight, Bell, ChartNoAxesCombined, Check, ChevronRight, LayoutGrid, LogOut,
+  Radio, Settings2, X } from 'lucide-react';
 import '@fontsource-variable/inter';
 import { api, dateTime, roles } from './api';
 import { Brand, Empty } from './components';
 import { StudyMap } from './map';
-import { Administration, BookingArchive, Devices, Reports } from './staff';
+import { Administration, Devices, Reports } from './staff';
 import './styles.css';
 
 const blank = { seats: [], zones: [], presence: null, devices: [], settings: {} };
 const tokenKey = 'a2-library-session';
 const tabs = {
   map: ['Tổng quan', LayoutGrid], devices: ['Thiết bị và ra vào', Radio], reports: ['Thống kê', ChartNoAxesCombined],
-  manage: ['Quản trị', Settings2], alerts: ['Thông báo', Bell], archive: ['Lưu trữ', Archive]
+  manage: ['Quản trị', Settings2], alerts: ['Thông báo', Bell]
 };
 
 function Login({ onSession }) {
@@ -45,27 +45,6 @@ function Login({ onSession }) {
 }
 
 function Notifications({ token, alerts, load, toast }) {
-  const [telegram, setTelegram] = useState(null);
-  const [url, setUrl] = useState('');
-  const [busy, setBusy] = useState(false);
-  const refresh = useCallback(async () => {
-    try { setTelegram(await api('/telegram', token)); }
-    catch (error) { toast(error.message, true); }
-  }, [token, toast]);
-  useEffect(() => { void refresh(); }, [refresh]);
-
-  async function startLink() {
-    setBusy(true);
-    try { setUrl((await api('/telegram/link', token, { method: 'POST' })).url); }
-    catch (error) { toast(error.message, true); }
-    finally { setBusy(false); }
-  }
-
-  async function unlink() {
-    try { await api('/telegram/link', token, { method: 'DELETE' }); setUrl(''); await refresh(); }
-    catch (error) { toast(error.message, true); }
-  }
-
   async function read() {
     try { await api('/notifications/read', token, { method: 'POST' }); await load(); }
     catch (error) { toast(error.message, true); }
@@ -73,17 +52,11 @@ function Notifications({ token, alerts, load, toast }) {
 
   return <><header className="page-head"><div><h1>Thông báo</h1><p>Cảnh báo môi trường khu vực</p></div>
     {alerts.some((item) => !item.read_at) && <button className="button secondary" onClick={read}><Check size={17} /> Đánh dấu đã đọc</button>}</header>
-    <div className="workspace-grid"><section className="card data-card"><div className="card-head"><h2>Gần đây</h2></div>
+    <section className="card data-card"><div className="card-head"><h2>Gần đây</h2></div>
       {alerts.length ? <ul className="notification-list">{alerts.map((item) => <li key={item.notification_id} className={item.read_at ? '' : 'unread'}>
         <span className="icon-tile teal"><Bell size={16} /></span><div><strong>{item.message}</strong><small>{dateTime(item.created_at)}</small></div></li>)}</ul> :
         <Empty title="Chưa có thông báo" />}</section>
-      <section className="card side-card"><div className="card-head"><span className="icon-tile blue"><Send size={18} /></span><h2>Telegram</h2></div>
-        {!telegram ? <p className="muted">Đang tải cấu hình…</p> : !telegram.enabled ? <p className="muted">Bot Telegram chưa được cấu hình.</p> : telegram.linked ?
-          <><p className="notice teal"><Check size={16} /> Đã liên kết tài khoản</p><button className="button secondary" onClick={unlink}>Hủy liên kết</button></> :
-          url ? <div className="button-row"><a className="button primary" href={url} target="_blank" rel="noreferrer">Mở Telegram</a>
-            <button className="button secondary" onClick={refresh}>Kiểm tra liên kết</button></div> :
-            <button className="button primary" disabled={busy} onClick={startLink}>Liên kết Telegram</button>}
-      </section></div></>;
+  </>;
 }
 
 function App() {
@@ -208,7 +181,6 @@ function App() {
         {active === 'devices' && <Devices token={token} devices={snapshot.devices} gateRevision={gateRevision} />}
         {active === 'reports' && <Reports token={token} toast={toast} />}
         {active === 'manage' && <Administration token={token} settings={snapshot.settings} refresh={refresh} toast={toast} />}
-        {active === 'archive' && <BookingArchive token={token} />}
       </main>
     </div>
     {message && <div className={`toast ${message.error ? 'toast-error' : ''}`} role={message.error ? 'alert' : 'status'}>{!message.error && <Check size={18} />}

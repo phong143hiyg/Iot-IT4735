@@ -2,7 +2,7 @@
 
 Mở [web quản trị trên laptop](http://127.0.0.1:5174) bằng tài khoản thủ thư hoặc quản trị viên. Tài khoản seed `ADMIN` dùng mật khẩu trong `backend/.env`.
 
-Web hiển thị số người có mặt, sơ đồ ghế, môi trường, nhật ký RFID và tình trạng thiết bị. Trong **Quản trị**, có thể gán thẻ và cấu hình cảnh báo. Mục **Lưu trữ** dùng để tra các lượt đặt chỗ trước khi nâng cấp.
+Web hiển thị số người có mặt, sơ đồ ghế, môi trường, nhật ký RFID và tình trạng thiết bị. Trong **Quản trị**, có thể gán thẻ và cấu hình cảnh báo.
 
 ## Chạy với Docker
 
@@ -25,12 +25,4 @@ Chuyển file **chứng chỉ công khai** `docs/A2-LAN-root.crt` đến điện
 
 Trình duyệt hỗ trợ PWA sẽ có tùy chọn **Cài ứng dụng** hoặc **Thêm vào màn hình chính**. Khi mất mạng, ứng dụng có thể mở giao diện đã lưu. Dữ liệu trực tuyến lấy từ backend.
 
-### Bật Telegram khi có bot
-
-Tạo bot qua BotFather rồi điền `TELEGRAM_BOT_TOKEN` và `TELEGRAM_BOT_USERNAME` trong `backend/.env`. Khởi động lại API để nạp cấu hình. [Telegram Bot API](https://core.telegram.org/bots/api)
-
-```sh
-docker compose --env-file backend/.env -p esp32-library -f backend/compose.yaml up -d --force-recreate api
-```
-
-Trong web, mở **Thông báo → Liên kết Telegram → Mở Telegram** và bấm **Start** trong cuộc trò chuyện riêng với bot. Liên kết dùng một lần và hết hạn sau 10 phút. Các cảnh báo môi trường xuất hiện trên web khi Telegram ở chế độ chờ. Tính năng gửi Telegram đã được kiểm thử với API Telegram giả lập. [Telegram deep linking](https://core.telegram.org/bots/features#deep-linking)
+Cảnh báo tiếng ồn xuất hiện trong mục **Thông báo** của dashboard.

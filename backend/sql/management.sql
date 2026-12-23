@@ -1,20 +1,28 @@
-DROP TRIGGER IF EXISTS notify_reservation ON reservations;
-DROP TRIGGER IF EXISTS notify_session ON seat_sessions;
+-- These tables exist only on databases upgraded from booking mode.
+DO $$
+BEGIN
+  IF to_regclass('reservations') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS notify_reservation ON reservations;
+    ALTER TABLE reservations DROP CONSTRAINT reservations_status_check;
+    ALTER TABLE reservations ADD CHECK (status IN ('PENDING','CHECKED_IN','CANCELLED','NO_SHOW','ARCHIVED'));
+    UPDATE reservations SET status = 'ARCHIVED' WHERE status = 'PENDING';
+  END IF;
+  IF to_regclass('seat_sessions') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS notify_session ON seat_sessions;
+    ALTER TABLE seat_sessions DROP CONSTRAINT seat_sessions_end_reason_check;
+    ALTER TABLE seat_sessions ADD CHECK (end_reason IN ('USER','GATE_OUT','AWAY_TIMEOUT','MAX_DURATION','MANAGEMENT_MODE'));
+    UPDATE seat_sessions SET checkout_at = now(), end_reason = 'MANAGEMENT_MODE' WHERE checkout_at IS NULL;
+  END IF;
+END;
+$$;
+
 DROP FUNCTION IF EXISTS notify_reservation_or_session();
-
-ALTER TABLE reservations DROP CONSTRAINT reservations_status_check;
-ALTER TABLE reservations ADD CHECK (status IN ('PENDING','CHECKED_IN','CANCELLED','NO_SHOW','ARCHIVED'));
-UPDATE reservations SET status = 'ARCHIVED' WHERE status = 'PENDING';
-
-ALTER TABLE seat_sessions DROP CONSTRAINT seat_sessions_end_reason_check;
-ALTER TABLE seat_sessions ADD CHECK (end_reason IN ('USER','GATE_OUT','AWAY_TIMEOUT','MAX_DURATION','MANAGEMENT_MODE'));
-UPDATE seat_sessions SET checkout_at = now(), end_reason = 'MANAGEMENT_MODE' WHERE checkout_at IS NULL;
 
 ALTER TABLE devices ADD COLUMN status_at timestamptz NOT NULL DEFAULT now();
 UPDATE devices SET status = 'offline';
 
 ALTER TABLE seats DROP CONSTRAINT seats_state_check;
-UPDATE seats SET state = 'OFFLINE', items_left = false, version = version + 1, led_pending = true WHERE state <> 'DISABLED';
+UPDATE seats SET state = 'OFFLINE' WHERE state <> 'DISABLED';
 ALTER TABLE seats ALTER COLUMN state SET DEFAULT 'OFFLINE';
 ALTER TABLE seats ADD CHECK (state IN ('FREE','OCCUPIED','ITEMS','DISABLED','OFFLINE'));
 ALTER TABLE seats ADD COLUMN state_at timestamptz NOT NULL DEFAULT clock_timestamp();

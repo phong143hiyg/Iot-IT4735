@@ -26,7 +26,7 @@ export async function migrate() {
     await db.query('SELECT pg_advisory_xact_lock(74022001)');
     for (const schema of schemas) await db.query(schema);
     await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY)');
-    for (const migration of ['management.sql', 'seat-nearby.sql']) {
+    for (const migration of ['management.sql', 'seat-nearby.sql', 'remove-seat-items.sql']) {
       const { rowCount } = await db.query('INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING', [migration]);
       if (rowCount) await db.query(await readFile(new URL(`../sql/${migration}`, import.meta.url), 'utf8'));
     }
